@@ -9,6 +9,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,"Microsoft JhengHei",sans-serif}main{max-width:960px;margin:auto;padding:36px 20px 48px}
 header{background:#153d2d;color:#fff;border-radius:24px;padding:28px 32px;margin-bottom:20px;border-bottom:5px solid #bbdb73}header p{margin:0;color:#d9efb3;font-weight:700}h1{font-size:clamp(32px,7vw,52px);line-height:1.1;margin:8px 0 0}h2{margin:0 0 16px;font-size:22px}h3{margin:0;font-size:16px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px}form{display:grid;gap:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:5px;font-weight:650}input,select{width:100%;min-width:0;color:var(--ink);font:inherit;padding:9px 10px;border:1px solid #9caea3;border-radius:9px;background:#fcfdfb}button{background:var(--green);color:white;border:0;border-radius:10px;font:inherit;font-weight:750;padding:11px;cursor:pointer}button:hover{background:#10442f}:focus-visible{outline:3px solid #648a27;outline-offset:3px}.note,.hint{color:var(--muted);margin:0}.note{font-size:14px}.rates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rate{background:#eaf4df;padding:12px;border-radius:12px;min-width:0}.rate + .rate{background:#eff3f0}.amount{display:block;font-size:clamp(22px,4vw,32px);font-weight:800;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}dl{margin:14px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}.error{color:#9c241d;margin:0}.adjust{margin:12px 0 0;font-weight:650}
 @media(max-width:670px){.layout{grid-template-columns:1fr}main{padding:20px 14px 32px}header{padding:22px}.panel{padding:16px}}
+.history{margin-top:20px}.history-list{list-style:none;padding:0;margin:0}.history-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.history-list time{display:block;font-weight:750}.history-list p{margin:3px 0 0}.history-list button{flex:none;color:#8d241e;background:#fff;border:1px solid #d8aaa6;padding:6px 10px}.history-list button:hover{background:#faeceb}.history-status{margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -53,6 +54,12 @@ header{background:#153d2d;color:#fff;border-radius:24px;padding:28px 32px;margin
 </div>
 </section>
 </div>
+<section class="panel history" aria-labelledby="history-title">
+<h2 id="history-title">歷史紀錄</h2>
+<p id="history-empty" class="hint">還沒有紀錄。</p>
+<ul id="history-list" class="history-list"></ul>
+<p id="history-status" class="note history-status" role="status" hidden></p>
+</section>
 </main>
 <script>
 'use strict';
@@ -76,6 +83,66 @@ function calculate(courtCents, shuttleCents, people, newcomers) {
 
 const form = get('split');
 const error = get('error');
+const historyKey = 'club-free.split-history.v1';
+const historyList = get('history-list');
+const historyStatus = get('history-status');
+const dateFormat = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium' });
+let history = [];
+
+function showHistoryStatus(message) {
+  historyStatus.textContent = message;
+  historyStatus.hidden = !message;
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(historyKey) ?? '[]');
+  if (!Array.isArray(saved)) throw new Error('Invalid history');
+  history = saved;
+} catch {
+  showHistoryStatus('無法讀取此瀏覽器的歷史紀錄。');
+}
+
+function renderHistory() {
+  get('history-empty').hidden = history.length > 0;
+  historyList.replaceChildren();
+  history.forEach((record, index) => {
+    const row = document.createElement('li');
+    const details = document.createElement('div');
+    const date = document.createElement('time');
+    date.dateTime = record.calculatedAt;
+    date.textContent = dateFormat.format(new Date(record.calculatedAt));
+    const amounts = document.createElement('p');
+    const regular = record.regularRate === null ? '無人出席' : yuan(record.regularRate);
+    const newcomer = record.newcomerRate === null ? '無人出席' : yuan(record.newcomerRate);
+    amounts.textContent = '一般社員每人 ' + regular + '｜新人每人 ' + newcomer;
+    details.append(date, amounts);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '刪除';
+    remove.setAttribute('aria-label', '刪除第 ' + (index + 1) + ' 筆紀錄（' + date.textContent + '）');
+    remove.addEventListener('click', () => {
+      history.splice(index, 1);
+      saveHistory();
+      renderHistory();
+      const next = historyList.children[Math.min(index, history.length - 1)];
+      (next?.querySelector('button') ?? form.querySelector('button')).focus();
+    });
+    row.append(details, remove);
+    historyList.append(row);
+  });
+}
+
+function saveHistory() {
+  try {
+    localStorage.setItem(historyKey, JSON.stringify(history));
+    showHistoryStatus('');
+  } catch {
+    showHistoryStatus('無法儲存變更，重新開啟後可能看不到本次更新。');
+  }
+}
+
+renderHistory();
 const peopleSelect = form.elements.people;
 const newcomerSelect = form.elements.newcomers;
 const maxAttendance = 100;
@@ -141,6 +208,14 @@ form.addEventListener('submit', event => {
   uncovered.textContent = '本週全是新人，場地費 ' + yuan(result.uncovered / 100) + ' 由社費支出。';
   get('hint').hidden = true;
   get('results').hidden = false;
+
+  history.unshift({
+    calculatedAt: new Date().toISOString(),
+    regularRate: result.regular ? result.regularRate : null,
+    newcomerRate: newcomers ? result.newcomerRate : null
+  });
+  saveHistory();
+  renderHistory();
 });
 </script>
 </body>
