@@ -1,0 +1,129 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球社｜本週分帳</title>
+<style>
+:root{color-scheme:light;--ink:#162b23;--muted:#4d6257;--green:#14573e;--line:#d8e3d9;--paper:#f3f6ee}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,"Microsoft JhengHei",sans-serif}main{max-width:960px;margin:auto;padding:36px 20px 48px}
+header{background:#153d2d;color:#fff;border-radius:24px;padding:28px 32px;margin-bottom:20px;border-bottom:5px solid #bbdb73}header p{margin:0;color:#d9efb3;font-weight:700}h1{font-size:clamp(32px,7vw,52px);line-height:1.1;margin:8px 0 0}h2{margin:0 0 16px;font-size:22px}h3{margin:0;font-size:16px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px}form{display:grid;gap:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:5px;font-weight:650}input{width:100%;min-width:0;color:var(--ink);font:inherit;padding:9px 10px;border:1px solid #9caea3;border-radius:9px;background:#fcfdfb}button{background:var(--green);color:white;border:0;border-radius:10px;font:inherit;font-weight:750;padding:11px;cursor:pointer}button:hover{background:#10442f}:focus-visible{outline:3px solid #648a27;outline-offset:3px}.note,.hint{color:var(--muted);margin:0}.note{font-size:14px}.rates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rate{background:#eaf4df;padding:12px;border-radius:12px;min-width:0}.rate + .rate{background:#eff3f0}.amount{display:block;font-size:clamp(22px,4vw,32px);font-weight:800;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}dl{margin:14px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}.error{color:#9c241d;margin:0}.adjust{margin:12px 0 0;font-weight:650}
+@media(max-width:670px){.layout{grid-template-columns:1fr}main{padding:20px 14px 32px}header{padding:22px}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<header><p>羽球社</p><h1>本週分帳</h1></header>
+<div class="layout">
+<section class="panel">
+<h2>填寫本週總數</h2>
+<form id="split">
+<label>場地費總額（元）<input name="court" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+<div class="pair">
+<label>用球數（顆）<input name="shuttles" type="number" min="0" step="1" inputmode="numeric" required></label>
+<label>每顆球單價（元）<input name="price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+</div>
+<div class="pair">
+<label>總出席人數<input name="people" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="rule"></label>
+<label>其中新人數<input name="newcomers" type="number" min="0" step="1" inputmode="numeric" value="0" required aria-describedby="rule"></label>
+</div>
+<p id="rule" class="note">球費由全員均攤，場地費由一般社員均攤。沒有用球時，球數和單價可填 0。</p>
+<button>計算每人應付</button>
+<p id="error" class="error" role="alert" hidden></p>
+</form>
+</section>
+<section class="panel" aria-labelledby="result-title">
+<h2 id="result-title">每人應付</h2>
+<div aria-live="polite" aria-atomic="true">
+<p id="hint" class="hint">填好左側資料後即可計算。</p>
+<div id="results" hidden>
+<div class="rates">
+<div class="rate"><h3>一般社員</h3><output class="amount" id="regular-rate"></output><span id="regular-count" class="note"></span></div>
+<div class="rate"><h3>新人</h3><output class="amount" id="new-rate"></output><span id="new-count" class="note"></span></div>
+</div>
+<dl>
+<div><dt>場地費</dt><dd id="court-total"></dd></div>
+<div><dt>球費</dt><dd id="shuttle-total"></dd></div>
+<div><dt>總支出</dt><dd id="cost"></dd></div>
+<div><dt>實收合計</dt><dd id="collected"></dd></div>
+</dl>
+<p id="rounding" class="adjust"></p>
+<p id="uncovered" class="note" hidden></p>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+
+const get = id => document.getElementById(id);
+const format = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 });
+const yuan = value => format.format(value) + ' 元';
+
+function calculate(courtCents, shuttleCents, people, newcomers) {
+  const regular = people - newcomers;
+  const sharedBall = shuttleCents / people;
+  const newcomerRate = Math.round(sharedBall / 100);
+  const regularRate = regular ? Math.round((sharedBall + courtCents / regular) / 100) : 0;
+  const collected = regularRate * regular + newcomerRate * newcomers;
+  const uncovered = regular ? 0 : courtCents;
+  return {
+    regular, newcomerRate, regularRate, collected, uncovered,
+    rounding: courtCents + shuttleCents - uncovered - collected * 100
+  };
+}
+
+const form = get('split');
+const error = get('error');
+
+form.addEventListener('input', () => {
+  error.hidden = true;
+  get('results').hidden = true;
+  get('hint').hidden = false;
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const values = new FormData(form);
+  const read = name => Number(values.get(name));
+  const people = read('people');
+  const newcomers = read('newcomers');
+  const courtCents = Math.round(read('court') * 100);
+  const shuttleCents = read('shuttles') * Math.round(read('price') * 100);
+  function showError(message, field) {
+    error.textContent = message;
+    error.hidden = false;
+    form.elements[field].focus();
+  }
+  if (newcomers > people) {
+    showError('新人數不能超過總出席人數。', 'newcomers');
+    return;
+  }
+  if (!Number.isSafeInteger(people) || !Number.isSafeInteger(read('shuttles')) ||
+      courtCents + shuttleCents > 1e12) {
+    showError('輸入的金額或人數過大，請檢查本週資料。', 'court');
+    return;
+  }
+
+  const result = calculate(courtCents, shuttleCents, people, newcomers);
+  get('regular-rate').textContent = result.regular ? yuan(result.regularRate) : '—';
+  get('new-rate').textContent = newcomers ? yuan(result.newcomerRate) : '—';
+  get('regular-count').textContent = format.format(result.regular) + ' 人';
+  get('new-count').textContent = format.format(newcomers) + ' 人';
+  get('court-total').textContent = yuan(courtCents / 100);
+  get('shuttle-total').textContent = yuan(shuttleCents / 100);
+  get('cost').textContent = yuan((courtCents + shuttleCents) / 100);
+  get('collected').textContent = yuan(result.collected);
+  const difference = yuan(Math.abs(result.rounding) / 100);
+  get('rounding').textContent = result.rounding === 0 ? '收整元無尾差。' :
+    result.rounding > 0 ? '收整元尾差由社費補 ' + difference : '收整元多收 ' + difference + '，留入社費。';
+  const uncovered = get('uncovered');
+  uncovered.hidden = result.uncovered === 0;
+  uncovered.textContent = '本週全是新人，場地費 ' + yuan(result.uncovered / 100) + ' 由社費支出。';
+  get('hint').hidden = true;
+  get('results').hidden = false;
+});
+</script>
+</body>
+</html>

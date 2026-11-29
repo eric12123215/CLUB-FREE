@@ -1,0 +1,66 @@
+﻿<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>羽球社分帳規則</title>
+<style>body{font:17px system-ui;color:#18342d;background:#f1f7f4;max-width:640px;margin:32px auto;padding:0 16px}fieldset{background:white;border:1px solid #b8cec4;border-radius:12px;margin:16px 0;padding:10px 16px}legend{font-weight:bold}label{display:block;padding:8px 0;cursor:pointer}input[type=radio]{accent-color:#006c50;margin-right:8px}button{background:#006c50;color:white;border:0;border-radius:8px;padding:12px 18px;font:inherit;cursor:pointer}textarea{display:block;width:100%;box-sizing:border-box;margin:12px 0;font:inherit}input[type=text]{display:block;box-sizing:border-box;width:100%;padding:8px;font:inherit}</style>
+<h1>羽球社分帳規則</h1><p>每題選一項。完成後產生答案，再複製貼回 Codex。</p>
+<form id="rules"><div id="questions"></div><button>產生答案</button></form>
+<section id="result" hidden><label for="answer">你的答案</label><textarea id="answer" rows="8" readonly></textarea><button id="copy">複製答案</button> <span id="status" role="status"></span></section>
+<script>
+const questions=[
+['場地費怎麼填？','直接填每週場地費總額','填每小時單價、場地數和時數'],
+['球費怎麼填？','填用球數，乘固定單價','每週填用球數和當週單價','直接填球費總額'],
+['首次出席的新人付多少？','全免','固定收費','免場地費，球費均攤','按原本均攤金額打折','其他規則'],
+['新人優惠的差額由誰出？','當週出席的一般社員分攤','社費吸收'],
+['社員怎麼看自己要付多少？','只填人數，顯示一般社員和新人各要付多少','輸入名單並標記新人，顯示每個人的金額'],
+['金額除不盡怎麼收？','顯示到小數點後兩位','收整元，尾差由社費調整','收整元，把尾差分配給出席者']
+];
+const extras={1:{0:'每顆幾元？'},2:{1:'每位新人幾元？',3:'打幾折？（例如 8 折）',4:'請填寫新人優惠規則'}};
+const fields=questions.map(([title,...options],i)=>{
+ const group=document.createElement('fieldset');
+ const legend=document.createElement('legend');
+ legend.textContent=(i+1)+'. '+title;
+ group.append(legend);
+ const detail=document.createElement('input');
+ detail.type='text';
+ detail.hidden=true;
+ options.forEach((option,j)=>{
+  const label=document.createElement('label');
+  const radio=document.createElement('input');
+  radio.type='radio';
+  radio.name='q'+i;
+  radio.value=j;
+  radio.required=true;
+  radio.onchange=()=>{
+   const prompt=extras[i]?.[j];
+   detail.hidden=!prompt;
+   detail.required=!!prompt;
+   detail.value='';
+   detail.placeholder=prompt||'';
+   detail.setAttribute('aria-label',prompt||'補充');
+  };
+  label.append(radio,option);
+  group.append(label);
+ });
+ group.append(detail);
+ document.querySelector('#questions').append(group);
+ return detail;
+});
+const answer=document.querySelector('#answer');
+const status=document.querySelector('#status');
+document.querySelector('#rules').onsubmit=event=>{
+ event.preventDefault();
+ const data=new FormData(event.currentTarget);
+ answer.value=questions.map(([title,...options],i)=>{
+  const detail=fields[i].hidden?'':'，'+fields[i].placeholder+' '+fields[i].value.trim();
+  return title+' '+options[data.get('q'+i)]+detail;
+ }).join('\n');
+ document.querySelector('#result').hidden=false;
+ status.textContent='';
+ answer.focus();
+ answer.select();
+};
+document.querySelector('#copy').onclick=async()=>{
+ answer.focus();
+ answer.select();
+ try {await navigator.clipboard.writeText(answer.value);status.textContent='已複製';}
+ catch {status.textContent=document.execCommand('copy')?'已複製':'請按 Ctrl+C 複製';}
+};
+</script></html>
