@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:light;--ink:#162b23;--muted:#4d6257;--green:#14573e;--line:#d8e3d9;--paper:#f3f6ee}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,"Microsoft JhengHei",sans-serif}main{max-width:960px;margin:auto;padding:36px 20px 48px}
-header{background:#153d2d;color:#fff;border-radius:24px;padding:28px 32px;margin-bottom:20px;border-bottom:5px solid #bbdb73}header p{margin:0;color:#d9efb3;font-weight:700}h1{font-size:clamp(32px,7vw,52px);line-height:1.1;margin:8px 0 0}h2{margin:0 0 16px;font-size:22px}h3{margin:0;font-size:16px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px}form{display:grid;gap:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:5px;font-weight:650}input{width:100%;min-width:0;color:var(--ink);font:inherit;padding:9px 10px;border:1px solid #9caea3;border-radius:9px;background:#fcfdfb}button{background:var(--green);color:white;border:0;border-radius:10px;font:inherit;font-weight:750;padding:11px;cursor:pointer}button:hover{background:#10442f}:focus-visible{outline:3px solid #648a27;outline-offset:3px}.note,.hint{color:var(--muted);margin:0}.note{font-size:14px}.rates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rate{background:#eaf4df;padding:12px;border-radius:12px;min-width:0}.rate + .rate{background:#eff3f0}.amount{display:block;font-size:clamp(22px,4vw,32px);font-weight:800;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}dl{margin:14px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}.error{color:#9c241d;margin:0}.adjust{margin:12px 0 0;font-weight:650}
+header{background:#153d2d;color:#fff;border-radius:24px;padding:28px 32px;margin-bottom:20px;border-bottom:5px solid #bbdb73}header p{margin:0;color:#d9efb3;font-weight:700}h1{font-size:clamp(32px,7vw,52px);line-height:1.1;margin:8px 0 0}h2{margin:0 0 16px;font-size:22px}h3{margin:0;font-size:16px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px}form{display:grid;gap:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:5px;font-weight:650}input,select{width:100%;min-width:0;color:var(--ink);font:inherit;padding:9px 10px;border:1px solid #9caea3;border-radius:9px;background:#fcfdfb}button{background:var(--green);color:white;border:0;border-radius:10px;font:inherit;font-weight:750;padding:11px;cursor:pointer}button:hover{background:#10442f}:focus-visible{outline:3px solid #648a27;outline-offset:3px}.note,.hint{color:var(--muted);margin:0}.note{font-size:14px}.rates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rate{background:#eaf4df;padding:12px;border-radius:12px;min-width:0}.rate + .rate{background:#eff3f0}.amount{display:block;font-size:clamp(22px,4vw,32px);font-weight:800;margin:4px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}dl{margin:14px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}.error{color:#9c241d;margin:0}.adjust{margin:12px 0 0;font-weight:650}
 @media(max-width:670px){.layout{grid-template-columns:1fr}main{padding:20px 14px 32px}header{padding:22px}.panel{padding:16px}}
 </style>
 </head>
@@ -24,8 +24,8 @@ header{background:#153d2d;color:#fff;border-radius:24px;padding:28px 32px;margin
 <label>每顆球單價（元）<input name="price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
 </div>
 <div class="pair">
-<label>總出席人數<input name="people" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="rule"></label>
-<label>其中新人數<input name="newcomers" type="number" min="0" step="1" inputmode="numeric" value="0" required aria-describedby="rule"></label>
+<label>總出席人數<select name="people" required aria-describedby="rule"><option value="">請選擇</option></select></label>
+<label>其中新人數<select name="newcomers" required aria-describedby="rule"><option value="0">0 人</option></select></label>
 </div>
 <p id="rule" class="note">球費由全員均攤，場地費由一般社員均攤。沒有用球時，球數和單價可填 0。</p>
 <button>計算每人應付</button>
@@ -76,6 +76,24 @@ function calculate(courtCents, shuttleCents, people, newcomers) {
 
 const form = get('split');
 const error = get('error');
+const peopleSelect = form.elements.people;
+const newcomerSelect = form.elements.newcomers;
+const maxAttendance = 100;
+
+function addPeopleOptions(select, first, last) {
+  for (let count = first; count <= last; count++) {
+    select.add(new Option(count + ' 人', String(count)));
+  }
+}
+
+addPeopleOptions(peopleSelect, 1, maxAttendance);
+peopleSelect.addEventListener('change', () => {
+  const previousCount = Number(newcomerSelect.value);
+  const total = Number(peopleSelect.value);
+  newcomerSelect.options.length = 1;
+  addPeopleOptions(newcomerSelect, 1, total);
+  newcomerSelect.value = String(Math.min(previousCount, total));
+});
 
 form.addEventListener('input', () => {
   error.hidden = true;
